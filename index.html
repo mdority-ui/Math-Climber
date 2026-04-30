@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Math Platformer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@400;600;700;900&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2236;
+    --border: rgba(99,179,237,0.15);
+    --accent: #38bdf8;
+    --accent2: #818cf8;
+    --green: #4ade80;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --grid-line: rgba(99,179,237,0.06);
+  }
+
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px 40px;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 1100px;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 20px;
+  }
+
+  .header { text-align: center; }
+  .header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(22px, 5vw, 38px);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    letter-spacing: 3px;
+    filter: drop-shadow(0 0 12px rgba(56,189,248,0.5));
+  }
+  .header p { font-size: 13px; color: var(--text2); letter-spacing: 1px; margin-top: 4px; }
+
+  .main-layout {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 20px; width: 100%;
+  }
+  .left-panel, .center-panel, .right-panel { width: 100%; }
+  
+  .center-panel {
+    display: flex; flex-direction: column;
+    gap: 12px; align-items: center;
+    max-width: 440px;
+  }
+
+  @media (min-width: 950px) {
+    .main-layout { flex-direction: row; justify-content: center; align-items: stretch; }
+    .left-panel { flex: 0 0 240px; }
+    .center-panel { flex: 0 0 auto; }
+    .right-panel { flex: 0 0 240px; }
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03);
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+  }
+
+  .ctrl-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px; font-weight: 700;
+    color: var(--accent); letter-spacing: 2px;
+    text-transform: uppercase; margin-bottom: 6px; display: block;
+  }
+  .ctrl-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+
+  .grid-group { display: grid; gap: 4px; }
+  .op-grid { grid-template-columns: 1fr 1fr; }
+  .fam-grid { grid-template-columns: repeat(5, 1fr); }
+  .span-2 { grid-column: span 2; }
+  .span-5 { grid-column: span 5; }
+
+  button {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 12px; font-weight: 600; 
+    padding: 4px 2px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text2);
+    cursor: pointer; transition: all 0.15s ease;
+    touch-action: manipulation; user-select: none;
+    letter-spacing: 0.5px; width: 100%; text-align: center;
+  }
+  button:hover { background: rgba(56,189,248,0.1); color: var(--accent); border-color: rgba(56,189,248,0.3); }
+  button.active {
+    background: rgba(56,189,248,0.15); color: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 8px rgba(56,189,248,0.25);
+  }
+
+  /* Difficulty Specific Colors */
+  .diff-btn[data-diff="0"].active { color: var(--green); border-color: var(--green); box-shadow: 0 0 8px rgba(74,222,128,0.25); }
+  .diff-btn[data-diff="3"].active { color: var(--accent); border-color: var(--accent); box-shadow: 0 0 8px rgba(56,189,248,0.25); }
+  .diff-btn[data-diff="10"].active { color: var(--amber); border-color: var(--amber); box-shadow: 0 0 8px rgba(251,191,36,0.25); }
+  .diff-btn[data-diff="Infinity"].active { color: var(--red); border-color: var(--red); box-shadow: 0 0 8px rgba(248,113,113,0.25); }
+
+  #start-btn {
+    width: 100%; background: linear-gradient(135deg, #0284c7, #0369a1);
+    color: #fff; border: 1px solid var(--accent); border-radius: 8px;
+    font-family: 'Orbitron', monospace; font-size: 13px; font-weight: 700;
+    padding: 10px; letter-spacing: 2px;
+    box-shadow: 0 0 16px rgba(56,189,248,0.3);
+    transition: all 0.2s; margin-top: auto;
+  }
+  #start-btn:hover { box-shadow: 0 0 24px rgba(56,189,248,0.5); transform: translateY(-1px); }
+
+  .divider { width: 100%; height: 1px; background: var(--border); margin: 6px 0; }
+
+  .stats-grid { display: flex; flex-direction: column; gap: 6px; margin-top: 0; }
+  .stat-chip {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px; 
+    display: flex; flex-direction: column; align-items: center;
+    font-size: 10px; color: var(--text2); letter-spacing: 0.5px;
+  }
+  .stat-chip .val {
+    font-family: 'Orbitron', monospace;
+    font-size: 15px; font-weight: 700;
+    color: var(--text); margin-top: 2px;
+  }
+  .stat-chip.score-chip { background: rgba(56,189,248,0.07); border-color: rgba(56,189,248,0.25); }
+  .stat-chip.score-chip .val { color: var(--accent); font-size: 16px; }
+  .stat-chip.time-chip { background: rgba(251,191,36,0.07); border-color: rgba(251,191,36,0.25); }
+  .stat-chip.time-chip .val { color: var(--amber); font-size: 18px; }
+
+  #question-banner {
+    width: 100%; background: var(--surface2);
+    border: 1px solid rgba(56,189,248,0.25);
+    border-radius: 10px; padding: 8px 16px;
+    text-align: center; box-shadow: 0 0 20px rgba(56,189,248,0.1);
+    min-height: 60px; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 4px;
+  }
+  #question-banner .q-label {
+    font-size: 11px; color: var(--text2); letter-spacing: 2px;
+    font-family: 'Orbitron', monospace;
+  }
+  #question-banner .q-text {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 4vw, 30px); font-weight: 700;
+    color: var(--amber); text-shadow: 0 0 12px rgba(251,191,36,0.4);
+  }
+
+  #canvas-wrap {
+    position: relative;
+    border: 2px solid rgba(56,189,248,0.3);
+    border-radius: 10px; overflow: hidden;
+    box-shadow: 0 0 30px rgba(56,189,248,0.15), inset 0 0 60px rgba(0,0,0,0.3);
+    touch-action: none; background: #070c14;
+    width: 100%; max-width: 400px;
+    aspect-ratio: 1 / 1; 
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .overlay {
+    display: none; position: absolute; inset: 0;
+    background: rgba(7,12,20,0.93); backdrop-filter: blur(6px);
+    z-index: 10; align-items: center; justify-content: center;
+    border-radius: 8px;
+  }
+  .overlay.show { display: flex; }
+  .overlay-inner {
+    text-align: center; padding: 32px 28px;
+    background: var(--surface2); border: 1px solid rgba(56,189,248,0.3);
+    border-radius: 12px; max-width: 320px; width: 90%;
+    box-shadow: 0 0 40px rgba(56,189,248,0.2);
+  }
+
+  .overlay-icon { font-size: 44px; margin-bottom: 8px; }
+  .overlay-title { font-family: 'Orbitron', monospace; font-size: 20px; font-weight: 900; margin-bottom: 6px; }
+  .overlay-msg { font-size: 14px; color: var(--text2); line-height: 1.5; margin-bottom: 20px; }
+  .overlay-btn {
+    width: 100%; font-family: 'Orbitron', monospace;
+    font-size: 13px; letter-spacing: 2px; padding: 12px;
+    background: linear-gradient(135deg, #0284c7, #6366f1);
+    color: #fff; border: none; border-radius: 8px;
+    cursor: pointer; font-weight: 700;
+    box-shadow: 0 0 16px rgba(56,189,248,0.3);
+  }
+
+  #toast {
+    position: fixed; bottom: -60px; left: 50%; transform: translateX(-50%);
+    padding: 10px 22px; border-radius: 20px; font-weight: 700;
+    font-size: 15px; letter-spacing: 1px; transition: bottom 0.3s ease;
+    z-index: 200; pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { bottom: 30px; }
+  #toast.correct { background: var(--green); color: #052e16; }
+  #toast.wrong { background: var(--red); color: #450a0a; }
+
+  /* Controls for Touch */
+  #controls {
+    display: none; width: 100%; gap: 10px; margin-top: 4px;
+  }
+  @media (pointer: coarse) { #controls { display: flex; } }
+  .ctrl-btn {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 20px; font-weight: bold;
+    padding: 14px 0; color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation; user-select: none;
+  }
+  .ctrl-btn:active { background: rgba(56,189,248,0.2); }
+
+  .legend { font-size: 11px; color: var(--text2); line-height: 1.4; } 
+  .legend span { color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="header">
+    <h1>🚀 MATH CLIMBER</h1>
+    <p>JUMP TO THE CORRECT ANSWER · BEAT THE CLOCK</p>
+  </div>
+
+  <div class="main-layout">
+    <div class="left-panel">
+      <div class="panel">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Operation</span>
+          <div class="grid-group op-grid">
+            <button class="op-btn active" data-op="addition">＋ Add</button>
+            <button class="op-btn" data-op="subtraction">－ Subtract</button>
+            <button class="op-btn" data-op="multiplication">✕ Multiply</button>
+            <button class="op-btn" data-op="division">÷ Divide</button>
+            <button class="op-btn span-2" data-op="mixed">🎲 Mixed</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Fact Family</span>
+          <div class="grid-group fam-grid">
+            <button class="fam-btn" data-fam="1">1s</button>
+            <button class="fam-btn" data-fam="2">2s</button>
+            <button class="fam-btn" data-fam="3">3s</button>
+            <button class="fam-btn" data-fam="4">4s</button>
+            <button class="fam-btn" data-fam="5">5s</button>
+            <button class="fam-btn" data-fam="6">6s</button>
+            <button class="fam-btn" data-fam="7">7s</button>
+            <button class="fam-btn" data-fam="8">8s</button>
+            <button class="fam-btn" data-fam="9">9s</button>
+            <button class="fam-btn" data-fam="10">10s</button>
+            <button class="fam-btn span-5 active" data-fam="0">All</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Time Limit</span>
+          <div class="grid-group op-grid">
+            <button class="time-btn active" data-time="60">⏱ 1 Min</button>
+            <button class="time-btn" data-time="180">⏱ 3 Min</button>
+            <button class="time-btn" data-time="300">⏱ 5 Min</button>
+            <button class="time-btn" data-time="600">⏱ 10 Min</button>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Difficulty</span>
+          <div class="grid-group op-grid">
+            <button class="diff-btn" data-diff="0">😊 Easy (0)</button>
+            <button class="diff-btn active" data-diff="3">😐 Med (3)</button>
+            <button class="diff-btn" data-diff="10">😠 Hard (10)</button>
+            <button class="diff-btn" data-diff="Infinity">💀 Night (All)</button>
+          </div>
+        </div>
+        <button id="start-btn">▶ START GAME</button>
+      </div>
+    </div>
+
+    <div class="center-panel">
+      <div id="question-banner">
+        <div class="q-label" id="q-label">SOLVE TO REACH LEVEL 1</div>
+        <div class="q-text" id="q-text">Press START to play</div>
+      </div>
+
+      <div id="canvas-wrap">
+        <canvas id="game-canvas"></canvas>
+        <div class="overlay show" id="start-overlay">
+          <div class="overlay-inner">
+            <div class="overlay-icon">🧗</div>
+            <div class="overlay-title" style="color:var(--accent)">MATH CLIMBER</div>
+            <div class="overlay-msg">Climb as high as you can before time runs out! Jump to the platform with the <strong style="color:var(--amber)">correct answer</strong>. Wrong answers will break under your weight!</div>
+            <button class="overlay-btn" id="start-overlay-btn">▶ PLAY NOW</button>
+          </div>
+        </div>
+        <div class="overlay" id="gameover-overlay">
+          <div class="overlay-inner">
+            <div class="overlay-icon" id="go-icon">⏱️</div>
+            <div class="overlay-title" id="go-title" style="color:var(--amber)">TIME'S UP!</div>
+            <div class="overlay-msg" id="go-msg">Great climbing!</div>
+            <button class="overlay-btn" id="restart-btn">↺ PLAY AGAIN</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="controls">
+        <button class="ctrl-btn" id="btn-left">◀</button>
+        <button class="ctrl-btn" id="btn-jump">JUMP</button>
+        <button class="ctrl-btn" id="btn-right">▶</button>
+      </div>
+    </div>
+
+    <div class="right-panel">
+      <div class="panel stats-panel">
+        <span class="ctrl-label" style="text-align: center; margin-bottom: 12px; font-size: 14px;">Scoreboard</span>
+        <div class="stats-grid">
+          <div class="stat-chip time-chip">TIME LEFT <div class="val" id="s-time">01:00</div></div>
+          <div class="stat-chip score-chip">MAX HEIGHT <div class="val" id="s-max-height">Level 0</div></div>
+          <div class="stat-chip">CURRENT HEIGHT <div class="val" id="s-height">Level 0</div></div>
+          <div class="stat-chip">CORRECT <div class="val" id="s-correct" style="color:var(--green)">0</div></div>
+          <div class="stat-chip">WRONG <div class="val" id="s-wrong" style="color:var(--red)">0</div></div>
+          <div class="stat-chip">ACCURACY <div class="val" id="s-percent" style="color:var(--accent)">0%</div></div>
+        </div>
+        <div class="divider" style="margin-top: auto;"></div>
+        <div class="legend">
+          <span>✓ Correct Platform</span> → Solid<br>
+          <span>✗ Wrong Platform</span> → Breaks!<br>
+          Move: A / D or Left / Right<br>
+          Jump: W, Space, or Up Arrow
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// CONSTANTS & SETTINGS
+// ============================================================
+const C_WIDTH = 400;
+const C_HEIGHT = 400; 
+const LEVEL_GAP = 140; 
+const GRAVITY = 1800;
+const JUMP_FORCE = 780;
+const PLAYER_SPEED = 480; 
+const NUM_PLATFORMS = 4; 
+
+// ============================================================
+// GAME STATE
+// ============================================================
+let canvas, ctx;
+let gameRunning = false;
+let lastTime = 0;
+let animationId;
+
+// Selections
+let currentOps = ['addition'];
+let currentFamilies = [0];
+let selectedTimeLimit = 60; // seconds
+let selectedDifficulty = 3; // Medium default
+
+// Stats
+let timeLeft = 0;
+let maxHeight = 0;
+let currentLevel = 0;
+let correctAns = 0;
+let wrongAns = 0;
+
+// World & Physics
+let cameraY = 0; 
+let levelsData = []; 
+let platforms = [];
+let particles = [];
+
+// Scaled player back down to a clean square
+let player = {
+  x: C_WIDTH / 2 - 21,
+  y: 0,
+  w: 42, h: 42,
+  vx: 0, vy: 0,
+  isOnGround: true
+};
+
+let keys = { left: false, right: false, jump: false, jumpProcessed: false };
+
+// ============================================================
+// MATH LOGIC
+// ============================================================
+function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randInt(0, i); [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function genQuestion() {
+  const ops = ['addition','subtraction','multiplication','division'];
+  let eff = currentOps.includes('mixed') ? ops[randInt(0, 3)] : currentOps[randInt(0, currentOps.length - 1)];
+  let fam = currentFamilies.includes(0) ? 0 : currentFamilies[randInt(0, currentFamilies.length - 1)];
+  let a, b, ans, q;
+
+  if (eff === 'addition') {
+    a = fam ? fam : randInt(0, 10); b = randInt(0, 10);
+    if (a > 10) a = 10; if (b > 10) b = 10;
+    ans = a + b; q = `${a} + ${b} = ?`;
+  } else if (eff === 'subtraction') {
+    a = fam ? fam + randInt(0, 10) : randInt(0, 20); b = randInt(0, 10);
+    if (b > a) b = a; ans = a - b; q = `${a} − ${b} = ?`;
+  } else if (eff === 'multiplication') {
+    a = fam ? fam : randInt(0, 10); b = randInt(0, 10);
+    if (a > 10) a = 10; if (b > 10) b = 10;
+    ans = a * b; q = `${a} × ${b} = ?`;
+  } else {
+    b = fam ? fam : randInt(1, 10);
+    if (b === 0) b = 1; a = b * randInt(0, 10);
+    ans = a / b; q = `${a} ÷ ${b} = ?`;
+  }
+  return { q, ans };
+}
+
+function genWrongAnswers(correct, count) {
+  const wrongs = new Set();
+  let attempts = 0;
+  while (wrongs.size < count && attempts < 100) {
+    attempts++;
+    let offset = randInt(1, 5) * (Math.random() < 0.5 ? 1 : -1);
+    let w = correct + offset;
+    if (w < 0) w = correct + Math.abs(offset);
+    if (w !== correct && !wrongs.has(w)) wrongs.add(w);
+  }
+  let fallback = 1;
+  while (wrongs.size < count) {
+    if (fallback !== correct && !wrongs.has(fallback)) wrongs.add(fallback);
+    fallback++;
+  }
+  return [...wrongs];
+}
+
+// ============================================================
+// LEVEL GENERATION
+// ============================================================
+function getLevelData(levelIndex) {
+  while (levelsData.length <= levelIndex) {
+    const q = genQuestion();
+    const wrongs = genWrongAnswers(q.ans, NUM_PLATFORMS - 1);
+    const answers = shuffle([q.ans, ...wrongs]);
+    levelsData.push({ question: q.q, answers: answers, correctAns: q.ans });
+    
+    if (levelsData.length - 1 > 0) {
+      generatePlatformsForLevel(levelsData.length - 1, answers, q.ans);
+    }
+  }
+  return levelsData[levelIndex];
+}
+
+function generatePlatformsForLevel(levelIndex, answers, correctAns) {
+  const yWorld = levelIndex * LEVEL_GAP;
+  const platW = 65; // Back to standard size to leave gaps for jumping
+  const platH = 15;
+  const spacing = (C_WIDTH - (NUM_PLATFORMS * platW)) / (NUM_PLATFORMS + 1);
+
+  for (let i = 0; i < NUM_PLATFORMS; i++) {
+    platforms.push({
+      x: spacing + i * (platW + spacing),
+      y: yWorld,
+      w: platW, h: platH,
+      value: answers[i],
+      isCorrect: answers[i] === correctAns,
+      active: true,
+      level: levelIndex
+    });
+  }
+}
+
+// ============================================================
+// PARTICLES
+// ============================================================
+function spawnParticles(x, yWorld, color, count = 15) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 100 + Math.random() * 200;
+    particles.push({
+      x: x, y: yWorld,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1.0, decay: 1.5 + Math.random(), size: 3 + Math.random() * 4, color
+    });
+  }
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function startGame() {
+  document.getElementById('start-overlay').classList.remove('show');
+  document.getElementById('gameover-overlay').classList.remove('show');
+  
+  // Reset Stats
+  timeLeft = selectedTimeLimit;
+  maxHeight = 0; currentLevel = 0; correctAns = 0; wrongAns = 0;
+  
+  // Reset World
+  levelsData = [];
+  platforms = [];
+  particles = [];
+  cameraY = 0;
+  
+  // Reset Player
+  player.x = C_WIDTH / 2 - player.w / 2;
+  player.y = 0;
+  player.vx = 0; player.vy = 0;
+  player.isOnGround = true;
+
+  // Pre-generate first few levels
+  for(let i=0; i<=5; i++) getLevelData(i);
+  
+  updateBanner();
+  updateUI();
+
+  gameRunning = true;
+  lastTime = performance.now();
+  cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(loop);
+}
+
+function updateBanner() {
+  const targetLevel = currentLevel + 1;
+  const data = getLevelData(targetLevel);
+  document.getElementById('q-label').textContent = `SOLVE TO REACH LEVEL ${targetLevel}`;
+  document.getElementById('q-text').textContent = data.question;
+}
+
+function updateUI() {
+  let m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+  let s = Math.floor(timeLeft % 60).toString().padStart(2, '0');
+  document.getElementById('s-time').textContent = `${m}:${s}`;
+  document.getElementById('s-max-height').textContent = `Level ${maxHeight}`;
+  document.getElementById('s-height').textContent = `Level ${currentLevel}`;
+  document.getElementById('s-correct').textContent = correctAns;
+  document.getElementById('s-wrong').textContent = wrongAns;
+
+  let total = correctAns + wrongAns;
+  let pct = total === 0 ? 0 : Math.round((correctAns / total) * 100);
+  document.getElementById('s-percent').textContent = pct + '%';
+}
+
+function endGame() {
+  gameRunning = false;
+  let total = correctAns + wrongAns;
+  let pct = total === 0 ? 0 : Math.round((correctAns / total) * 100);
+  
+  document.getElementById('go-msg').innerHTML = 
+    `You reached <strong style="color:var(--accent)">Level ${maxHeight}</strong>!<br>` +
+    `Accuracy: <strong style="color:var(--accent)">${pct}%</strong><br>` +
+    `Correct: <strong style="color:var(--green)">${correctAns}</strong> | Wrong: <strong style="color:var(--red)">${wrongAns}</strong>`;
+  document.getElementById('gameover-overlay').classList.add('show');
+}
+
+function loop(timestamp) {
+  if (!gameRunning) return;
+  let dt = (timestamp - lastTime) / 1000;
+  if (dt > 0.1) dt = 0.1; 
+  lastTime = timestamp;
+
+  update(dt);
+  draw();
+
+  animationId = requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  // Timer
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
+    updateUI();
+    endGame();
+    return;
+  }
+
+  // Horizontal
+  if (keys.left) player.vx = -PLAYER_SPEED;
+  else if (keys.right) player.vx = PLAYER_SPEED;
+  else player.vx = 0;
+
+  player.x += player.vx * dt;
+
+  // Screen wrap
+  if (player.x + player.w < 0) player.x = C_WIDTH;
+  if (player.x > C_WIDTH) player.x = -player.w;
+
+  // Vertical
+  player.vy -= GRAVITY * dt; 
+  let nextY = player.y + player.vy * dt;
+  player.isOnGround = false;
+
+  // Jump Input
+  if (keys.jump && !keys.jumpProcessed) {
+    if (player.vy === -GRAVITY * dt || player.y === getAbsoluteFloorLevel() * LEVEL_GAP) {
+      player.vy = JUMP_FORCE;
+      keys.jumpProcessed = true; 
+      if(keys.left) player.vx -= 100;
+      if(keys.right) player.vx += 100;
+    }
+  }
+
+  // Collision
+  if (player.vy < 0) {
+    
+    // Dynamic Ground Floor
+    let floorLevel = getAbsoluteFloorLevel();
+    let floorYWorld = floorLevel * LEVEL_GAP;
+
+    if (nextY <= floorYWorld) {
+      nextY = floorYWorld;
+      player.vy = 0;
+      player.isOnGround = true;
+      if (currentLevel !== floorLevel) {
+          currentLevel = floorLevel;
+          updateBanner();
+          updateUI();
+      }
+    } else {
+      // Platform Collision
+      for (let p of platforms) {
+        if (!p.active) continue;
+        if (player.y >= p.y && nextY <= p.y) {
+          
+          // EXACT CENTER COLLISION
+          // This prevents the character from touching two blocks at once
+          let playerCenterX = player.x + player.w / 2;
+          
+          if (playerCenterX >= p.x && playerCenterX <= p.x + p.w) {
+            
+            if (p.isCorrect) {
+              nextY = p.y; 
+              player.vy = 0;
+              player.isOnGround = true;
+              
+              if (currentLevel !== p.level) {
+                currentLevel = p.level;
+                
+                if (currentLevel > maxHeight) {
+                  maxHeight = currentLevel;
+                  correctAns++;
+                  spawnParticles(p.x + p.w/2, p.y, '#4ade80', 20);
+                  
+                  // Deactivate wrong platforms
+                  platforms.forEach(plat => {
+                    if (plat.level === currentLevel && !plat.isCorrect && plat.active) {
+                      plat.active = false;
+                      spawnParticles(plat.x + plat.w/2, plat.y, '#475569', 8); 
+                    }
+                  });
+
+                  getLevelData(currentLevel + 3); 
+                }
+                updateBanner();
+                updateUI();
+              }
+            } else {
+              // Wrong answer Break!
+              p.active = false;
+              wrongAns++;
+              showToast("Wrong! The platform broke!", "wrong");
+              spawnParticles(p.x + p.w/2, p.y, '#f87171', 30);
+              updateUI();
+            }
+          }
+        }
+      }
+    }
+  }
+
+  player.y = nextY;
+
+  // Camera Logic
+  let targetCameraY = player.y - C_HEIGHT * 0.4; 
+  if (player.y < cameraY + C_HEIGHT * 0.2) {
+      targetCameraY = player.y - C_HEIGHT * 0.2;
+  }
+  if (targetCameraY < 0) targetCameraY = 0;
+  
+  cameraY += (targetCameraY - cameraY) * 5 * dt;
+
+  // Particles
+  particles.forEach(p => {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy -= GRAVITY * 0.5 * dt; 
+    p.life -= p.decay * dt;
+  });
+  particles = particles.filter(p => p.life > 0);
+
+  updateUI();
+}
+
+// Helpers
+function getAbsoluteFloorLevel() {
+  if (selectedDifficulty === Infinity) return 0;
+  return Math.max(0, maxHeight - selectedDifficulty);
+}
+
+function w2s(worldY) {
+  return C_HEIGHT - (worldY - cameraY);
+}
+
+function draw() {
+  if (!canvas) return;
+  
+  ctx.fillStyle = '#070c14';
+  ctx.fillRect(0, 0, C_WIDTH, C_HEIGHT);
+
+  ctx.strokeStyle = 'rgba(99,179,237,0.05)';
+  ctx.lineWidth = 1;
+  const bgOffsetY = (cameraY % 40);
+  for (let x = 0; x <= C_WIDTH; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, C_HEIGHT); ctx.stroke();
+  }
+  for (let y = 0; y <= C_HEIGHT + 40; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y + bgOffsetY); ctx.lineTo(C_WIDTH, y + bgOffsetY); ctx.stroke();
+  }
+
+  // Draw Dynamic Ground Floor
+  const floorLevel = getAbsoluteFloorLevel();
+  const groundYScreen = w2s(floorLevel * LEVEL_GAP);
+
+  if (groundYScreen > 0 && groundYScreen < C_HEIGHT + 50) {
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.fillRect(0, groundYScreen, C_WIDTH, C_HEIGHT - groundYScreen);
+    ctx.beginPath(); ctx.moveTo(0, groundYScreen); ctx.lineTo(C_WIDTH, groundYScreen); ctx.stroke();
+  }
+
+  // Draw Platforms
+  platforms.forEach(p => {
+    if (!p.active) return;
+    const sy = w2s(p.y);
+    if (sy < -50 || sy > C_HEIGHT + 50) return; 
+
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(p.x, sy, p.w, p.h, 4);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#fde68a';
+    ctx.font = "bold 16px 'Rajdhani', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.value, p.x + p.w / 2, sy + p.h / 2 + 1);
+  });
+
+  // Draw Player
+  const playerScreenY = w2s(player.y) - player.h; 
+  
+  ctx.shadowColor = '#38bdf8';
+  ctx.shadowBlur = 15;
+  ctx.fillStyle = '#38bdf8';
+  ctx.strokeStyle = '#0ea5e9';
+  ctx.beginPath();
+  ctx.roundRect(player.x, playerScreenY, player.w, player.h, 8);
+  ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Draw Player Eyes
+  const eyeOffsetX = player.vx > 10 ? 3 : (player.vx < -10 ? -3 : 0);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(player.x + player.w * 0.3 + eyeOffsetX, playerScreenY + 10, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(player.x + player.w * 0.7 + eyeOffsetX, playerScreenY + 10, 3.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(player.x + player.w * 0.3 + eyeOffsetX * 1.2, playerScreenY + 10, 2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(player.x + player.w * 0.7 + eyeOffsetX * 1.2, playerScreenY + 10, 2, 0, Math.PI*2); ctx.fill();
+
+  // Draw active math equation on player (with thick outline to allow overhang)
+  const targetLevel = currentLevel + 1;
+  let eqText = "";
+  if (levelsData[targetLevel]) {
+    eqText = levelsData[targetLevel].question.replace(" = ?", "");
+  }
+  
+  ctx.font = "900 18px 'Rajdhani', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  
+  // Heavy dark stroke protects the text when it overhangs the character body
+  ctx.strokeStyle = '#070c14';
+  ctx.lineWidth = 4;
+  ctx.strokeText(eqText, player.x + player.w / 2, playerScreenY + player.h * 0.65);
+  
+  // Bright text
+  ctx.fillStyle = '#fff'; 
+  ctx.fillText(eqText, player.x + player.w / 2, playerScreenY + player.h * 0.65);
+
+  // Draw Particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, w2s(p.y), p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+}
+
+// ============================================================
+// UI & INPUT
+// ============================================================
+let toastTimer;
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = '', 1800);
+}
+
+window.addEventListener('keydown', e => {
+  if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = true;
+  if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = true;
+  if (['ArrowUp', 'w', 'W', ' '].includes(e.key)) keys.jump = true;
+});
+window.addEventListener('keyup', e => {
+  if (['ArrowLeft', 'a', 'A'].includes(e.key)) keys.left = false;
+  if (['ArrowRight', 'd', 'D'].includes(e.key)) keys.right = false;
+  if (['ArrowUp', 'w', 'W', ' '].includes(e.key)) { keys.jump = false; keys.jumpProcessed = false; }
+});
+
+const btnL = document.getElementById('btn-left');
+const btnR = document.getElementById('btn-right');
+const btnJ = document.getElementById('btn-jump');
+
+const bindBtn = (el, keyName) => {
+  el.addEventListener('touchstart', e => { e.preventDefault(); keys[keyName] = true; });
+  el.addEventListener('touchend', e => { e.preventDefault(); keys[keyName] = false; if(keyName==='jump') keys.jumpProcessed = false;});
+  el.addEventListener('mousedown', e => { e.preventDefault(); keys[keyName] = true; });
+  el.addEventListener('mouseup', e => { e.preventDefault(); keys[keyName] = false; if(keyName==='jump') keys.jumpProcessed = false; });
+  el.addEventListener('mouseleave', e => { keys[keyName] = false; if(keyName==='jump') keys.jumpProcessed = false; });
+};
+bindBtn(btnL, 'left'); bindBtn(btnR, 'right'); bindBtn(btnJ, 'jump');
+
+// Menu Options
+document.querySelectorAll('.op-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const op = btn.dataset.op;
+    if (op === 'mixed') {
+      document.querySelectorAll('.op-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentOps = ['mixed'];
+    } else {
+      document.querySelector('.op-btn[data-op="mixed"]').classList.remove('active');
+      btn.classList.toggle('active');
+      currentOps = Array.from(document.querySelectorAll('.op-btn.active')).map(b => b.dataset.op);
+      if (currentOps.length === 0) {
+        document.querySelector('.op-btn[data-op="mixed"]').classList.add('active');
+        currentOps = ['mixed'];
+      }
+    }
+  });
+});
+
+document.querySelectorAll('.fam-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const fam = parseInt(btn.dataset.fam);
+    if (fam === 0) {
+      document.querySelectorAll('.fam-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFamilies = [0];
+    } else {
+      document.querySelector('.fam-btn[data-fam="0"]').classList.remove('active');
+      btn.classList.toggle('active');
+      currentFamilies = Array.from(document.querySelectorAll('.fam-btn.active')).map(b => parseInt(b.dataset.fam));
+      if (currentFamilies.length === 0) {
+        document.querySelector('.fam-btn[data-fam="0"]').classList.add('active');
+        currentFamilies = [0];
+      }
+    }
+  });
+});
+
+document.querySelectorAll('.time-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedTimeLimit = parseInt(btn.dataset.time);
+  });
+});
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    let val = btn.dataset.diff;
+    selectedDifficulty = val === 'Infinity' ? Infinity : parseInt(val);
+  });
+});
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('start-overlay-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+function init() {
+  canvas = document.getElementById('game-canvas');
+  ctx = canvas.getContext('2d');
+  
+  canvas.width = C_WIDTH;
+  canvas.height = C_HEIGHT;
+  
+  ctx.fillStyle = '#070c14';
+  ctx.fillRect(0, 0, C_WIDTH, C_HEIGHT);
+  ctx.fillStyle = '#1e293b';
+  ctx.textAlign = 'center';
+  ctx.font = "20px 'Orbitron', monospace";
+  ctx.fillText("READY TO CLIMB", C_WIDTH/2, C_HEIGHT/2);
+}
+
+window.addEventListener('load', init);
+</script>
+</body>
+</html>
